@@ -158,3 +158,9 @@ Built in collaboration with [Claude](https://claude.com/claude-code) (Anthropic)
 ## License
 
 Released under the [MIT License](LICENSE).
+
+## Project policies
+
+- [Privacy](PRIVACY.md)
+- [Security](SECURITY.md)
+- [Code signing](CODE_SIGNING_POLICY.md)
