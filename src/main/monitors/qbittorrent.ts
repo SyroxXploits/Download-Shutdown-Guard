@@ -1,6 +1,6 @@
-import http from 'http'
 import { DownloadItem, DownloadState, MonitorStatus } from '../../shared/types'
 import { logger } from '../logger'
+import { httpRequest as sendHttpRequest } from './http'
 
 interface QbTorrent {
   hash: string
@@ -22,37 +22,13 @@ async function httpRequest(
   url: string,
   options: { method?: string; body?: string; headers?: Record<string, string> } = {}
 ): Promise<{ status: number; body: string; headers: Record<string, string> }> {
-  return new Promise((resolve, reject) => {
-    const parsed = new URL(url)
-    const reqOptions: http.RequestOptions = {
-      hostname: parsed.hostname,
-      port: parsed.port || 80,
-      path: parsed.pathname + parsed.search,
-      method: options.method || 'GET',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        ...(sessionCookie ? { Cookie: sessionCookie } : {}),
-        ...options.headers
-      }
+  return sendHttpRequest(url, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...(sessionCookie ? { Cookie: sessionCookie } : {}),
+      ...options.headers
     }
-
-    const req = http.request(reqOptions, res => {
-      let data = ''
-      res.on('data', chunk => (data += chunk))
-      res.on('end', () => {
-        const headers: Record<string, string> = {}
-        Object.entries(res.headers).forEach(([k, v]) => {
-          headers[k] = Array.isArray(v) ? v.join('; ') : (v ?? '')
-        })
-        resolve({ status: res.statusCode ?? 0, body: data, headers })
-      })
-    })
-    req.on('error', reject)
-    req.setTimeout(5000, () => {
-      req.destroy(new Error('Request timeout'))
-    })
-    if (options.body) req.write(options.body)
-    req.end()
   })
 }
 

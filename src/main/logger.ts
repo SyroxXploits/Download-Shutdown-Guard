@@ -52,7 +52,13 @@ class Logger {
   private write(level: LogLevel, ...args: unknown[]): void {
     this.rotate()
     const ts = new Date().toISOString()
-    const msg = args.map(a => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ')
+    const msg = args
+      .map(a => {
+        if (a instanceof Error) return a.stack ?? a.message
+        if (typeof a === 'object') return JSON.stringify(a)
+        return String(a)
+      })
+      .join(' ')
     const line = `[${ts}] [${level.toUpperCase()}] ${msg}\n`
     this.stream?.write(line)
     // Also log to console in dev

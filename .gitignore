@@ -21,4 +21,14 @@ Thumbs.db
 
 # Environment
 .env
-.env.local
+.env.*
+!.env.example
+
+# Caches / coverage
+.cache/
+coverage/
+*.pid
+*.pid.lock
+
+# Windows
+Desktop.ini

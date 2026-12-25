@@ -1,9 +1,12 @@
 import { Tray, Menu, BrowserWindow, nativeImage, app } from 'electron'
-import fs from 'fs'
-import path from 'path'
 import zlib from 'zlib'
 import { AppStatus } from '../shared/types'
 import { logger } from './logger'
+
+export interface TrayActions {
+  cancelShutdown: () => void
+  snooze: (minutes: number) => void
+}
 
 let tray: Tray | null = null
 
@@ -203,7 +206,7 @@ function createTrayIcon(color: 'green' | 'yellow' | 'red' | 'gray'): Electron.Na
   return nativeImage.createFromBuffer(png)
 }
 
-export function createTray(mainWindow: BrowserWindow): Tray {
+export function createTray(mainWindow: BrowserWindow, actions: TrayActions): Tray {
   const icon = createTrayIcon('gray')
   tray = new Tray(icon)
   tray.setToolTip('Download Shutdown Guard - Monitoring')
@@ -220,13 +223,13 @@ export function createTray(mainWindow: BrowserWindow): Tray {
     {
       label: 'Cancel Shutdown',
       click: () => {
-        mainWindow.webContents.send('action:cancel-shutdown')
+        actions.cancelShutdown()
       }
     },
     {
       label: 'Snooze 10 min',
       click: () => {
-        mainWindow.webContents.send('action:snooze', 10)
+        actions.snooze(10)
       }
     },
     { type: 'separator' },

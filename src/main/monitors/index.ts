@@ -16,6 +16,7 @@ export class MonitorCoordinator {
   private callbacks: StatusCallback[] = []
   private startTime = Date.now()
   private pollInFlight = false
+  private lastStatus: AppStatus | null = null
 
   // Cooldown tracking: seconds since ALL tasks completed
   private cooldownStartedAt: number | null = null
@@ -82,6 +83,7 @@ export class MonitorCoordinator {
     try {
       const statuses = await this.fetchAll()
       const status = this.buildAppStatus(statuses)
+      this.lastStatus = status
       this.emit(status)
     } catch (e) {
       logger.error('Poll error:', e)
@@ -122,12 +124,17 @@ export class MonitorCoordinator {
         checkTransmission(
           s.monitors.transmission.transmissionUrl,
           s.monitors.transmission.transmissionUsername,
-          s.monitors.transmission.transmissionPassword
+          s.monitors.transmission.transmissionPassword,
+          s.shutdown.ignoreSeeders
         )
       )
     }
-    if (s.monitors.browser?.enabled) {
-      tasks.push(checkBrowserDownloads(s.monitors.browser.downloadFolders, s.shutdown.ignoreSeeders))
+    if (s.monitors.browser?.enabled || s.monitors.generic?.enabled) {
+      const extraFolders = [
+        ...(s.monitors.browser?.enabled ? (s.monitors.browser.downloadFolders ?? []) : []),
+        ...(s.monitors.generic?.enabled ? (s.monitors.generic.downloadFolders ?? []) : [])
+      ]
+      tasks.push(checkBrowserDownloads(extraFolders, s.shutdown.ignoreSeeders))
     }
     if (s.monitors.installer?.enabled) {
       tasks.push(checkInstallers())
@@ -170,11 +177,23 @@ export class MonitorCoordinator {
     const sd = this.shutdownState
     const cfg = this.settings.shutdown
 
-    if (sd.phase === 'monitoring') {
-      if (allComplete) {
+    if (sd.phase === 'monitoring' && allComplete) {
+      sd.phase = 'cooldown'
+      if (this.cooldownStartedAt === null) {
+        this.cooldownStartedAt = now
+        logger.info('All tasks complete — starting cooldown timer')
+      }
+    }
+
+    if (sd.phase === 'cooldown') {
+      if (!allComplete) {
+        logger.info('Task activity detected — resetting cooldown')
+        sd.phase = 'monitoring'
+        this.cooldownStartedAt = null
+        sd.cooldownRemaining = cfg.cooldownSeconds
+      } else {
         if (this.cooldownStartedAt === null) {
           this.cooldownStartedAt = now
-          logger.info('All tasks complete — starting cooldown timer')
         }
         const elapsed = (now - this.cooldownStartedAt) / 1000
         const remaining = Math.max(0, cfg.cooldownSeconds - elapsed)
@@ -185,13 +204,13 @@ export class MonitorCoordinator {
           sd.countdownRemaining = cfg.countdownSeconds
           logger.info('Cooldown complete — entering shutdown countdown')
         }
-      } else {
-        if (this.cooldownStartedAt !== null) {
-          logger.info('Task activity detected — resetting cooldown')
-          this.cooldownStartedAt = null
-        }
-        sd.cooldownRemaining = cfg.cooldownSeconds
       }
+    } else if (sd.phase === 'monitoring') {
+      if (this.cooldownStartedAt !== null) {
+        logger.info('Task activity detected — resetting cooldown')
+        this.cooldownStartedAt = null
+      }
+      sd.cooldownRemaining = cfg.cooldownSeconds
     } else if (sd.phase === 'countdown') {
       // If a new task appears during countdown, abort and go back to monitoring
       if (!allComplete) {
@@ -235,11 +254,25 @@ export class MonitorCoordinator {
     return { ...this.shutdownState }
   }
 
+  getLastStatus(): AppStatus | null {
+    return this.lastStatus ? { ...this.lastStatus, shutdown: { ...this.shutdownState } } : null
+  }
+
+  private emitCurrentStatus(): void {
+    if (!this.lastStatus) return
+    this.lastStatus = {
+      ...this.lastStatus,
+      shutdown: { ...this.shutdownState }
+    }
+    this.emit(this.lastStatus)
+  }
+
   cancelShutdown(): void {
     this.shutdownState.phase = 'cancelled'
     this.shutdownState.cooldownRemaining = this.settings.shutdown.cooldownSeconds
     this.cooldownStartedAt = null
     logger.info('Shutdown cancelled by user')
+    this.emitCurrentStatus()
   }
 
   snooze(minutes: number): void {
@@ -247,6 +280,7 @@ export class MonitorCoordinator {
     this.shutdownState.snoozedUntil = Date.now() + minutes * 60 * 1000
     this.cooldownStartedAt = null
     logger.info(`Shutdown snoozed for ${minutes} minutes`)
+    this.emitCurrentStatus()
   }
 
   tickCountdown(): 'shutdown' | 'continue' {
@@ -257,13 +291,16 @@ export class MonitorCoordinator {
     )
     if (this.shutdownState.countdownRemaining <= 0) {
       this.shutdownState.phase = 'shutting_down'
+      this.emitCurrentStatus()
       return 'shutdown'
     }
+    this.emitCurrentStatus()
     return 'continue'
   }
 
   resetAfterShutdownCancel(): void {
     this.shutdownState = this.buildInitialShutdownState()
     this.cooldownStartedAt = null
+    this.emitCurrentStatus()
   }
 }
