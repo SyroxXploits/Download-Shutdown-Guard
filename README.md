@@ -1,8 +1,12 @@
 # Download Shutdown Guard
 
-A modern Windows desktop app that automatically shuts down, sleeps, hibernates, restarts, or signs out of your PC once all monitored downloads and installations have finished.
+A Windows desktop app that automatically shuts down, sleeps, hibernates, restarts, or signs out of your PC once the downloads and installations you choose to watch have finished.
 
-Pick the downloads you care about, walk away, and let your machine power down on its own when the work is done.
+Pick the tasks you care about, walk away, and let the machine power down on its own when the work is done.
+
+<p align="center">
+  <img src="resources/icon.png" alt="Download Shutdown Guard icon" width="96" height="96" />
+</p>
 
 <p align="center">
   <em>Built with Electron, React, TypeScript, and Tailwind CSS</em>
@@ -10,86 +14,90 @@ Pick the downloads you care about, walk away, and let your machine power down on
 
 ---
 
-## Recent fixes
-
-- Steam monitoring now follows both download data and install or staging progress in real time.
-- The app no longer marks a Steam task as done until the install phase is actually finished.
-- The system tray icon now uses a cleaner non-blue status icon.
-- Switching the UI language no longer clears the current watched task list.
-- The minimize button icon is clearer, the Credits page shows your Discord avatar and handle, and inactive qBittorrent / Transmission monitors no longer spam the log.
-- The app now includes an update checker in About that compares the installed build against the latest GitHub release.
-
----
-
 ## Features
 
-- Manual watch list - the app detects active downloads and installs and lets you add the specific ones you want to wait on. Only watched tasks drive the shutdown.
-- Multiple themes - Dark, Black (OLED), White, Blue, and Dark Blue, switchable instantly from Settings.
-- Bilingual UI - full English and French translations.
-- Smart cooldown - waits a configurable number of seconds after everything finishes before starting the countdown, so a brief gap between files will not trigger an early shutdown.
-- Countdown popup - a clear cancel, snooze, and shutdown-now dialog before any action executes.
-- Anti-false-shutdown logic - paused downloads, seeding-only torrents, and brief network drops do not trigger a shutdown.
-- System tray - runs quietly in the background with a color-coded status icon.
-- Live dashboard - progress bars, speeds, ETAs, and uptime at a glance.
-- Flexible actions - Shut Down, Sign Out, Sleep, Hibernate, or Restart.
-- Auto-start with Windows support.
+- **Manual watch list** — the app detects active downloads and installs, then waits only on the tasks you add. Nothing shuts down until you choose what to watch.
+- **Multiple themes** — Dark, Black (OLED), White, Blue, and Dark Blue, switchable from Settings.
+- **Bilingual UI** — English and French.
+- **Smart cooldown** — waits a configurable number of seconds after watched tasks finish before the countdown starts, so a brief gap between files does not trigger an early shutdown.
+- **Countdown popup** — cancel, snooze, or run the action immediately.
+- **Anti-false-shutdown logic** — paused downloads and seeding-only torrents do not trigger a shutdown.
+- **System tray** — runs in the background with a color-coded status icon. Tray Cancel and Snooze act on the current countdown.
+- **Live dashboard** — progress, speeds, ETAs, and uptime.
+- **Flexible actions** — Shut Down, Sign Out, Sleep, Hibernate, or Restart.
+- **Auto-start with Windows**.
+- **Update checker** — About compares the installed build with the latest GitHub release. Installed NSIS builds can download and apply updates in-app.
 
-## Supported Sources
+## Supported sources
 
-| Source | Detection Method |
-|--------|-----------------|
-| Steam | Reads `.acf` manifests and the active staging folder under `steamapps/downloading` |
-| qBittorrent | Web API (`/api/v2/torrents/info`) |
-| Transmission | RPC API (`/transmission/rpc`) |
-| Chrome / Edge / Opera GX | Watches the Downloads folder for `.crdownload` files |
-| Firefox | Watches the Downloads folder for `.part` files |
-| Installers & Updates | Detects running installers (`msiexec`, `setup.exe`, etc.), Windows Update workers, package managers (`winget`, `choco`, `pip`, `npm`), and game launchers |
-| Generic | File-system watcher on configurable download folders |
+| Source | Detection method |
+|--------|------------------|
+| Steam | Reads `.acf` manifests under each Steam library |
+| qBittorrent | Web API (`/api/v2/torrents/info`), HTTP or HTTPS |
+| µTorrent | Web UI (`/gui/`) |
+| Transmission | RPC API (`/transmission/rpc`), HTTP or HTTPS |
+| Chrome / Edge / Opera GX | Watches download folders for `.crdownload` files |
+| Firefox | Watches download folders for `.part` files |
+| Installers and updates | Running installers (`msiexec`, `setup.exe`, and similar), Windows Update activity, package managers (`winget`, `choco`, `pip`, `npm`), and EA / Ubisoft / Xbox / Microsoft Store launcher growth |
+| Generic folders | Extra download folders from settings, scanned with the browser partial-file watcher |
 
-## Quick Start
+## Requirements
 
-### Requirements
-
-- Node.js 18 or newer
-- npm 9+
 - Windows 10 or 11
+- Node.js 18 or newer
+- npm 9 or newer
 
-### Install
+## Install
+
+Download a Windows installer or portable build from the [GitHub releases](https://github.com/SyroxXploits/Download-Shutdown-Guard/releases) page, or run from source:
 
 ```bash
 git clone https://github.com/SyroxXploits/Download-Shutdown-Guard.git
-cd download-shutdown-guard
+cd Download-Shutdown-Guard
 npm install
 ```
 
-### Run in development
+## Run in development
 
 ```bash
 npm run dev
 ```
 
-### Build a Windows release
+## Type-check and build
+
+```bash
+npm run typecheck
+npm run build
+```
+
+## Build a Windows release
 
 ```bash
 npm run package:win
 # Output lands in dist/
 ```
 
+`build-release.bat` is the maintainer script that packages, tags, and publishes a GitHub release. It expects Git, Node.js, npm, and an authenticated GitHub CLI.
+
 ## Configuration
 
-Settings are stored at `%AppData%\download-shutdown-guard\config.json` and can all be managed from the in-app Settings screen.
+Settings live at `%AppData%\download-shutdown-guard\config.json` and can be edited from the in-app Settings screen.
 
 ### qBittorrent Web API
 
-1. In qBittorrent, open Tools > Options > Web UI
-2. Enable the Web UI and note the port, usually `8080`
-3. Enter the URL and credentials in Settings > Monitors
+1. In qBittorrent, open **Tools > Options > Web UI**.
+2. Enable the Web UI and note the port (usually `8080`).
+3. Enter the URL and credentials in **Settings > Monitors**. HTTPS URLs are supported.
+
+### µTorrent Web UI
+
+Enable the Web UI in µTorrent, then enter the URL, username, and password in **Settings > Monitors**. The default URL is `http://localhost:8080`.
 
 ### Transmission RPC
 
-RPC is enabled by default. If you changed the port or added authentication, update it under Settings > Monitors.
+RPC is enabled by default. If you changed the port or added authentication, update it under **Settings > Monitors**.
 
-## Shutdown Actions
+## Shutdown actions
 
 | Action | Command |
 |--------|---------|
@@ -99,59 +107,64 @@ RPC is enabled by default. If you changed the port or added authentication, upda
 | Sleep | `rundll32.exe powrprof.dll,SetSuspendState 0,1,0` |
 | Hibernate | `shutdown /h` |
 
-## Project Structure
+## Project structure
 
 ```
 src/
-|-- main/                    # Electron main process
-|   |-- index.ts             # App entry, window and lifecycle
-|   |-- monitors/            # Download detection engines
-|   |   |-- index.ts         # Coordinator and phase state machine
-|   |   |-- steam.ts         # Steam .acf + staging-folder parser
-|   |   |-- qbittorrent.ts   # qBittorrent Web API client
-|   |   |-- transmission.ts  # Transmission RPC client
-|   |   |-- browser.ts       # Partial-file watcher
-|   |   `-- installer.ts     # Installer / Windows Update / package-manager detection
-|   |-- shutdown.ts          # Windows power commands
-|   |-- tray.ts              # System tray icon
-|   |-- ipc.ts               # IPC handler registry
-|   |-- store.ts             # Persistent settings (electron-store)
-|   |-- autostart.ts         # Windows startup registration
-|   `-- logger.ts            # File-based logger with rotation
+|-- main/                      # Electron main process
+|   |-- index.ts               # App entry, window, and lifecycle
+|   |-- monitors/              # Download detection engines
+|   |   |-- index.ts           # Coordinator and phase state machine
+|   |   |-- steam.ts           # Steam .acf parser
+|   |   |-- qbittorrent.ts     # qBittorrent Web API client
+|   |   |-- utorrent.ts        # µTorrent Web UI client
+|   |   |-- transmission.ts    # Transmission RPC client
+|   |   |-- browser.ts         # Partial-file watcher
+|   |   |-- installer.ts       # Installer / Windows Update / launcher detection
+|   |   `-- http.ts            # Shared HTTP(S) helper for torrent clients
+|   |-- shutdown.ts            # Windows power commands
+|   |-- tray.ts                # System tray icon
+|   |-- ipc.ts                 # IPC handler registry
+|   |-- store.ts               # Persistent settings (electron-store)
+|   |-- autostart.ts           # Windows startup registration
+|   |-- updater.ts             # electron-updater flow for installed builds
+|   |-- updates.ts             # GitHub release checker
+|   `-- logger.ts              # File-based logger with rotation
 |-- preload/
-|   `-- index.ts             # Secure contextBridge API surface
+|   `-- index.ts               # Secure contextBridge API surface
 |-- renderer/
 |   |-- index.html
 |   `-- src/
 |       |-- App.tsx
 |       |-- components/
-|       |   |-- Dashboard.tsx        # Watch list + detected tasks
-|       |   |-- CountdownDialog.tsx  # Shutdown countdown overlay
-|       |   |-- Settings.tsx         # Settings incl. theme picker
-|       |   |-- TitleBar.tsx         # Custom frameless title bar
+|       |   |-- Dashboard.tsx
+|       |   |-- CountdownDialog.tsx
+|       |   |-- Settings.tsx
+|       |   |-- TitleBar.tsx
+|       |   |-- UpdateDialog.tsx
 |       |   |-- About.tsx
 |       |   `-- Credits.tsx
-|       |-- hooks/                   # IPC to React state bridges
-|       `-- styles/globals.css       # Theme tokens and animations
+|       |-- hooks/
+|       `-- styles/globals.css
 `-- shared/
-    |-- types.ts             # Shared TypeScript types and helpers
-    `-- i18n.ts              # English and French translations
+    |-- types.ts
+    `-- i18n.ts
 ```
 
 ## Themes
 
-Themes are driven entirely by CSS variables defined in `src/renderer/src/styles/globals.css` and exposed to Tailwind in `tailwind.config.js`. Adding a new theme is as simple as adding a `[data-theme="..."]` block of color channels and a new entry in the `AppTheme` type and the Settings picker.
+Themes are driven by CSS variables in `src/renderer/src/styles/globals.css` and exposed to Tailwind in `tailwind.config.js`. To add a theme, add a `[data-theme="..."]` block, then extend the `AppTheme` type and the Settings picker.
 
-## Safety Notes
+## Safety notes
 
-- Always keep important work saved before enabling automatic shutdown.
-- A new watched download starting during the countdown cancels the shutdown.
+- Save important work before enabling automatic shutdown.
+- A watched download that becomes active again during cooldown or countdown cancels the pending action.
 - Paused and seeding-only torrents never trigger a shutdown.
-- All power commands are standard Windows commands.
+- Power commands are standard Windows commands.
 
 ## Credits
 
-Created by [Syrox](https://github.com/Syrox) - design, direction, and development.
+Created by [Syrox](https://github.com/SyroxXploits) — design, direction, and development.
 
 Built in collaboration with [Claude](https://claude.com/claude-code) (Anthropic).
 

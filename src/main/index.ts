@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, nativeTheme, shell, Notification } from 'electron'
+import { app, BrowserWindow, nativeTheme, shell, Notification } from 'electron'
 import path from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 
@@ -16,6 +16,18 @@ let mainWindow: BrowserWindow | null = null
 let coordinator: MonitorCoordinator | null = null
 let countdownTimer: NodeJS.Timeout | null = null
 let isQuitting = false
+let countdownNotificationShown = false
+
+function openExternalIfSafe(url: string): void {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      void shell.openExternal(url)
+    }
+  } catch {
+    // Ignore malformed URLs from window.open / target=_blank.
+  }
+}
 
 // ── Window Creation ───────────────────────────────────────────────────────────
 
@@ -75,9 +87,11 @@ function createWindow(): BrowserWindow {
   })
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    openExternalIfSafe(url)
     return { action: 'deny' }
   })
+
+  optimizer.watchWindowShortcuts(win)
 
   return win
 }
@@ -132,11 +146,12 @@ function onStatusUpdate(status: AppStatus): void {
   if (status.shutdown.phase === 'countdown') {
     startCountdownTicker()
 
-    // Show notification when countdown begins (only once)
-    if (status.shutdown.countdownRemaining === coordinator?.getShutdownState().countdownRemaining) {
+    if (!countdownNotificationShown) {
+      countdownNotificationShown = true
       showCountdownNotification(status.shutdown.countdownRemaining)
     }
   } else {
+    countdownNotificationShown = false
     stopCountdownTicker()
   }
 }
@@ -168,8 +183,6 @@ app.whenReady().then(() => {
   // Force dark theme
   nativeTheme.themeSource = 'dark'
 
-  optimizer.watchWindowShortcuts
-
   const settings = settingsStore.get()
   coordinator = new MonitorCoordinator(settings)
 
@@ -177,11 +190,10 @@ app.whenReady().then(() => {
 
   registerIpcHandlers(coordinator, () => mainWindow)
 
-  createTray(mainWindow)
-
-  // Forward tray actions to coordinator
-  ipcMain.on('action:cancel-shutdown', () => coordinator?.cancelShutdown())
-  ipcMain.on('action:snooze', (_e, min: number) => coordinator?.snooze(min))
+  createTray(mainWindow, {
+    cancelShutdown: () => coordinator?.cancelShutdown(),
+    snooze: minutes => coordinator?.snooze(minutes)
+  })
 
   coordinator.onStatusUpdate(onStatusUpdate)
   coordinator.start()

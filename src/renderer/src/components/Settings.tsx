@@ -291,7 +291,7 @@ export function Settings({ settings, onSave, onReset }: SettingsProps): React.Re
               min="10"
               max="3600"
               value={draft.shutdown.cooldownSeconds}
-              onChange={e => updateShutdown('cooldownSeconds', Number(e.target.value))}
+              onChange={e => updateShutdown('cooldownSeconds', Number(e.target.value) || 10)}
               className="input w-24 text-right"
             />
           </Row>
@@ -302,7 +302,7 @@ export function Settings({ settings, onSave, onReset }: SettingsProps): React.Re
               min="5"
               max="300"
               value={draft.shutdown.countdownSeconds}
-              onChange={e => updateShutdown('countdownSeconds', Number(e.target.value))}
+              onChange={e => updateShutdown('countdownSeconds', Number(e.target.value) || 5)}
               className="input w-24 text-right"
             />
           </Row>

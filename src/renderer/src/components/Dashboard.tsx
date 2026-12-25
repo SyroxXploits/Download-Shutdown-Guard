@@ -57,10 +57,15 @@ function StatPill({
   )
 }
 
-function PhaseBar({ status }: { status: AppStatus }): React.ReactElement {
+function PhaseBar({
+  status,
+  cooldownTotal
+}: {
+  status: AppStatus
+  cooldownTotal: number
+}): React.ReactElement {
   const { tr } = useTranslation()
   const { phase, cooldownRemaining, countdownRemaining } = status.shutdown
-  const cooldownTotal = (status.shutdown as unknown as { cooldownSeconds?: number }).cooldownSeconds ?? 120
   const hasWatched = status.watchedTasks.length > 0
 
   let label: string
@@ -229,7 +234,7 @@ export function Dashboard({
 
       {/* Phase status bar */}
       <div className="px-5 pt-3 pb-0 shrink-0">
-        <PhaseBar status={status} />
+        <PhaseBar status={status} cooldownTotal={settings.shutdown.cooldownSeconds || 120} />
       </div>
 
       {/* Scrollable content */}
@@ -419,11 +424,11 @@ export function Dashboard({
         )}
 
         {/* All-done banner */}
-        {status.allComplete && status.shutdown.phase === 'monitoring' && (
+        {status.allComplete && status.shutdown.phase === 'cooldown' && (
           <div className="card p-4 flex items-center gap-3 border-status-success/20">
             <CheckCircle2 size={18} className="text-status-success shrink-0" />
             <div className="text-sm text-text-primary">
-              {tr.dashboard.allCompleteDesc.replace('{seconds}', String(settings.shutdown.cooldownSeconds))}
+              {tr.dashboard.allCompleteDesc.replace('{seconds}', String(status.shutdown.cooldownRemaining))}
             </div>
           </div>
         )}

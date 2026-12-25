@@ -1,6 +1,6 @@
-import http from 'http'
 import { DownloadItem, DownloadState, MonitorStatus } from '../../shared/types'
 import { logger } from '../logger'
+import { httpRequest as sendHttpRequest } from './http'
 
 // µTorrent / BitTorrent Web API. Unlike qBittorrent it returns torrents as
 // positional arrays and requires a CSRF token (fetched from /gui/token.html)
@@ -42,34 +42,11 @@ function httpRequest(
   url: string,
   headers: Record<string, string>
 ): Promise<{ status: number; body: string; headers: Record<string, string> }> {
-  return new Promise((resolve, reject) => {
-    const parsed = new URL(url)
-    const req = http.request(
-      {
-        hostname: parsed.hostname,
-        port: parsed.port || 80,
-        path: parsed.pathname + parsed.search,
-        method: 'GET',
-        headers: {
-          ...(guidCookie ? { Cookie: guidCookie } : {}),
-          ...headers
-        }
-      },
-      res => {
-        let data = ''
-        res.on('data', chunk => (data += chunk))
-        res.on('end', () => {
-          const h: Record<string, string> = {}
-          Object.entries(res.headers).forEach(([k, v]) => {
-            h[k] = Array.isArray(v) ? v.join('; ') : (v ?? '')
-          })
-          resolve({ status: res.statusCode ?? 0, body: data, headers: h })
-        })
-      }
-    )
-    req.on('error', reject)
-    req.setTimeout(5000, () => req.destroy(new Error('timeout')))
-    req.end()
+  return sendHttpRequest(url, {
+    headers: {
+      ...(guidCookie ? { Cookie: guidCookie } : {}),
+      ...headers
+    }
   })
 }
 

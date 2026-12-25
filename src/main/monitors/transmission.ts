@@ -1,6 +1,6 @@
-import http from 'http'
 import { DownloadItem, DownloadState, MonitorStatus } from '../../shared/types'
 import { logger } from '../logger'
+import { httpRequest } from './http'
 
 // Transmission RPC uses X-Transmission-Session-Id header to prevent CSRF
 let sessionId: string | null = null
@@ -22,6 +22,8 @@ const TR_STATUS_STOPPED = 0
 const TR_STATUS_CHECK = 2
 const TR_STATUS_DOWNLOAD_WAIT = 3
 const TR_STATUS_DOWNLOAD = 4
+const TR_STATUS_SEED_WAIT = 5
+const TR_STATUS_SEED = 6
 
 async function rpcRequest(
   url: string,
@@ -30,7 +32,6 @@ async function rpcRequest(
   credentials?: { username: string; password: string }
 ): Promise<unknown> {
   const body = JSON.stringify({ method, arguments: args })
-  const parsed = new URL(url)
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -42,34 +43,11 @@ async function rpcRequest(
     headers['Authorization'] = `Basic ${b64}`
   }
 
-  const result = await new Promise<{ status: number; body: string; headers: Record<string, string> }>(
-    (resolve, reject) => {
-      const req = http.request(
-        {
-          hostname: parsed.hostname,
-          port: parsed.port || 9091,
-          path: parsed.pathname,
-          method: 'POST',
-          headers
-        },
-        res => {
-          let data = ''
-          res.on('data', chunk => (data += chunk))
-          res.on('end', () => {
-            const h: Record<string, string> = {}
-            Object.entries(res.headers).forEach(([k, v]) => {
-              h[k] = Array.isArray(v) ? v.join('; ') : (v ?? '')
-            })
-            resolve({ status: res.statusCode ?? 0, body: data, headers: h })
-          })
-        }
-      )
-      req.on('error', reject)
-      req.setTimeout(5000, () => req.destroy(new Error('timeout')))
-      req.write(body)
-      req.end()
-    }
-  )
+  const result = await httpRequest(url, {
+    method: 'POST',
+    headers,
+    body
+  })
 
   // Transmission returns 409 with new session ID when old one is invalid
   if (result.status === 409) {
@@ -104,7 +82,8 @@ function getErrorMessage(error: unknown): string {
 export async function checkTransmission(
   baseUrl = 'http://localhost:9091',
   username = '',
-  password = ''
+  password = '',
+  ignoreSeeders = true
 ): Promise<MonitorStatus> {
   const id = 'transmission'
   const label = 'Transmission'
@@ -163,8 +142,19 @@ export async function checkTransmission(
           source: 'transmission',
           path: t.downloadDir
         })
+      } else if (!ignoreSeeders && (t.status === TR_STATUS_SEED || t.status === TR_STATUS_SEED_WAIT)) {
+        downloads.push({
+          id: `tr_seed_${t.id}`,
+          name: t.name,
+          totalBytes: t.totalSize,
+          downloadedBytes: t.totalSize,
+          speedBps: 0,
+          eta: 0,
+          state: 'seeding',
+          source: 'transmission',
+          path: t.downloadDir
+        })
       }
-      // Skip TR_STATUS_SEED and TR_STATUS_SEED_WAIT (seeding only)
     }
 
     let state: DownloadState = 'idle'
